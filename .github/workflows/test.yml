@@ -37,12 +37,12 @@ jobs:
           persist-credentials: false
 
       # The action exports the API key as CLOUDSMITH_API_KEY for the Terraform provider.
-      - uses: cloudsmith-io/cloudsmith-cli-action@92b1383b22bbd36d804b858f273abcdf4d349f6b # v3.2.1
+      - uses: cloudsmith-io/cloudsmith-cli-action@1a90fd798ea98f8f44466dd66cb051ee44ef49ad # v3.3.0
         with:
           api-key: ${{ secrets.CLOUDSMITH_TEST_API_KEY }}
           export-auth-token: true
 
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           cache: true
 
