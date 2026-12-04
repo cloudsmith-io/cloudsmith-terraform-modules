@@ -29,8 +29,10 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      id-token: write
     env:
       TF_VAR_workspace: ${{ vars.CLOUDSMITH_TEST_WORKSPACE }}
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +53,27 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/terraform-plugin-cache"
           echo "TF_PLUGIN_CACHE_DIR=${RUNNER_TEMP}/terraform-plugin-cache" >> "${GITHUB_ENV}"
           echo "UV_CACHE_DIR=${RUNNER_TEMP}/uv-cache" >> "${GITHUB_ENV}"
+
+      # keyring is not installed yet, so this one install puts the token in the index URL.
+      - name: Install keyring with cloudsmith-keyring
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          # The job environment has the test API key, which the CLI would use before OIDC.
+          CLOUDSMITH_API_KEY: ""
+          CLOUDSMITH_USERNAME: ""
+          CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          DOWNLOAD_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}
+        run: |
+          set -euo pipefail
+          token="$(cloudsmith credential-helper generic | jq -r .password)"
+          echo "::add-mask::${token}"
+          uv tool install keyring \
+            --with "git+https://github.com/cloudsmith-labs/cloudsmith-keyring@8a558b3be85f00717db1f8ef8b154edbc0e4f796" \
+            --default-index "https://token:${token}@${DOWNLOAD_DOMAIN}/basic/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/python/simple/"
 
       - name: Cache Python dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -77,6 +100,26 @@ jobs:
             terraform -chdir="${directory}" test -no-color
             echo "::endgroup::"
           done < "${RUNNER_TEMP}/test-directories"
+
+      # uv.lock names PyPI, so `uv sync --locked` refuses another index. The
+      # export checks the lockfile offline and keeps the hashes of the lockfile.
+      - name: Install Python dependencies from Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          # The job environment has the test API key, which the CLI would use before OIDC.
+          CLOUDSMITH_API_KEY: ""
+          CLOUDSMITH_USERNAME: ""
+          CLOUDSMITH_INDEX_URL: https://token@${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}/basic/${{ secrets.CLOUDSMITH_DEPS_ORG }}/${{ secrets.CLOUDSMITH_DEPS_REPO }}/python/simple/
+        run: |
+          set -euo pipefail
+          uv export --locked --offline --output-file "${RUNNER_TEMP}/requirements.txt"
+          uv venv
+          uv pip sync --keyring-provider subprocess --default-index "${CLOUDSMITH_INDEX_URL}" "${RUNNER_TEMP}/requirements.txt"
+          echo "UV_NO_SYNC=1" >> "${GITHUB_ENV}"
 
       - name: Check cooldown formats and package downloads
         run: uv run --locked pytest -m integration
