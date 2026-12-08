@@ -62,41 +62,31 @@ jobs:
           restore-keys: |
             terraform-providers-${{ runner.os }}-${{ runner.arch }}-
 
-      # cloudsmith-cli-action puts the authentication settings in the job environment, so it is not used here.
+      # The commit is unreleased (cloudsmith-io/cloudsmith-cli-action#68). Pin the release tag after it is released.
       - name: Install the Cloudsmith CLI
         if: env.CLOUDSMITH_DEPS == 'true'
         id: cloudsmith-cli
-        env:
-          INSTALLER_VERSION: 0.1.2
-          INSTALLER_SHA256: b2183b9e245ca1cf0685a9090cfc6d0bba7266c4e4c43d8c3be0f17aa00bc5be
-          CLI_VERSION: 1.32.2
-        run: |
-          set -euo pipefail
-          installer="${RUNNER_TEMP}/cloudsmith-cli-install.sh"
-          result="${RUNNER_TEMP}/cloudsmith-cli-install.txt"
-          curl -fsSL --proto '=https' --tlsv1.2 "https://install.cloudsmith.com/raw/versions/${INSTALLER_VERSION}/cli.sh" -o "${installer}"
-          echo "${INSTALLER_SHA256}  ${installer}" | sha256sum -c -
-          sh "${installer}" --version "${CLI_VERSION}" --install-root "${RUNNER_TEMP}/cloudsmith-cli" --output-file "${result}"
-          echo "executable=$(sed -n 's/^executable=//p' "${result}")" >> "${GITHUB_OUTPUT}"
+        uses: cloudsmith-io/cloudsmith-cli-action@4e28851a6a46749b89079390896177df331177f3
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          oidc-service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          export-auth-token: "true"
+          configure-environment: "false"
 
       # keyring is not installed yet, so this one install puts the token in the index URL.
       - name: Install keyring with cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
         env:
-          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
-          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
-          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
           CLOUDSMITH_REPO: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
           DOWNLOAD_DOMAIN: ${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}
-          CLOUDSMITH_CLI: ${{ steps.cloudsmith-cli.outputs.executable }}
+          CLOUDSMITH_TOKEN: ${{ steps.cloudsmith-cli.outputs.oidc-token }}
         run: |
           set -euo pipefail
-          token="$("${CLOUDSMITH_CLI}" credential-helper generic | jq -r .password)"
-          echo "::add-mask::${token}"
           uv tool install keyring \
             --with "git+https://github.com/cloudsmith-labs/cloudsmith-keyring@8a558b3be85f00717db1f8ef8b154edbc0e4f796" \
-            --default-index "https://token:${token}@${DOWNLOAD_DOMAIN}/basic/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/python/simple/"
+            --default-index "https://token:${CLOUDSMITH_TOKEN}@${DOWNLOAD_DOMAIN}/basic/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/python/simple/"
 
       - if: env.CLOUDSMITH_DEPS != 'true'
         run: uv sync --locked
@@ -110,7 +100,7 @@ jobs:
           CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
           CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
           CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
-          CLOUDSMITH_CLI_PATH: ${{ steps.cloudsmith-cli.outputs.executable }}
+          CLOUDSMITH_CLI_PATH: ${{ steps.cloudsmith-cli.outputs.cli-path }}
           CLOUDSMITH_INDEX_URL: https://token@${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}/basic/${{ secrets.CLOUDSMITH_DEPS_ORG }}/${{ secrets.CLOUDSMITH_DEPS_REPO }}/python/simple/
         run: |
           set -euo pipefail
