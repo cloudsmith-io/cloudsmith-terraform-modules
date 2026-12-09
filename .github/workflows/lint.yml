@@ -62,7 +62,6 @@ jobs:
           restore-keys: |
             terraform-providers-${{ runner.os }}-${{ runner.arch }}-
 
-      # The commit is unreleased (cloudsmith-io/cloudsmith-cli-action#68). Pin the release tag after it is released.
       - name: Install the Cloudsmith CLI
         if: env.CLOUDSMITH_DEPS == 'true'
         id: cloudsmith-cli

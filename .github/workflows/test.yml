@@ -55,7 +55,6 @@ jobs:
           echo "UV_CACHE_DIR=${RUNNER_TEMP}/uv-cache" >> "${GITHUB_ENV}"
 
       # This install is for the dependencies only. The test API key above stays the only CLOUDSMITH_API_KEY in the job.
-      # The commit is unreleased (cloudsmith-io/cloudsmith-cli-action#68). Pin the release tag after it is released.
       - name: Install the Cloudsmith CLI for the dependencies
         if: env.CLOUDSMITH_DEPS == 'true'
         id: cloudsmith-cli
