@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: true
 
@@ -65,7 +65,7 @@ jobs:
       - name: Install the Cloudsmith CLI
         if: env.CLOUDSMITH_DEPS == 'true'
         id: cloudsmith-cli
-        uses: cloudsmith-io/cloudsmith-cli-action@b8b25737af58a0fbd0123926518dd334d23c4d5c # v3.5.0
+        uses: cloudsmith-io/cloudsmith-cli-action@43ad6309c0e532af72d816fb256fa2f3161f765a # v3.3.1
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           oidc-namespace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -133,7 +133,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: true
 
