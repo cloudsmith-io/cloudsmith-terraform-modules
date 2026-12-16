@@ -24,7 +24,7 @@ jobs:
     steps:
       # The bot token lets the release pull requests start the test workflows.
       - id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
         with:
           token: ${{ secrets.CLOUDSMITH_BOT_TOKEN }}
           config-file: release-please-config.json
@@ -105,7 +105,7 @@ jobs:
           persist-credentials: false
           ref: ${{ fromJSON(needs.release-please.outputs.releases)[format('{0}--tag_name', matrix.path)] }}
 
-      - uses: cloudsmith-io/cloudsmith-cli-action@92b1383b22bbd36d804b858f273abcdf4d349f6b # v3.2.1
+      - uses: cloudsmith-io/cloudsmith-cli-action@3efe6b9471642fbe111d3dd158894310b3457e56 # v3.4.1
         with:
           oidc-namespace: ${{ vars.CLOUDSMITH_PUBLISH_WORKSPACE }}
           oidc-service-slug: ${{ vars.CLOUDSMITH_PUBLISH_SERVICE_SLUG }}
